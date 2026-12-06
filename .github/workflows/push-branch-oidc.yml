@@ -1,0 +1,18 @@
+name: push-branch-oidc
+on:
+  push:
+    branches: [evilbranch]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: OIDC on branch push
+        run: |
+          echo "REF=$GITHUB_REF EVENT=$GITHUB_EVENT_NAME"
+          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then echo "NO_OIDC_URL"; exit 0; fi
+          code=$(curl -s -o /tmp/tok.json -w "%{http_code}" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org")
+          echo "OIDC_HTTP=$code"
+          python3 -c "import json,base64; d=json.load(open('/tmp/tok.json')); t=d.get('value',''); p=t.split('.')[1]; p+='='*(-len(p)%4); c=json.loads(base64.urlsafe_b64decode(p)); print('REPO=',c.get('repository')); print('EVENT=',c.get('event_name')); print('REF=',c.get('ref')); print('ENV=',c.get('environment'))"
