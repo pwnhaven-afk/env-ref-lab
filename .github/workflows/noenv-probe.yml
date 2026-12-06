@@ -1,0 +1,19 @@
+name: noenv-probe
+on:
+  pull_request:
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: OIDC availability
+        run: |
+          echo "REF=$GITHUB_REF"
+          echo "EVENT=$GITHUB_EVENT_NAME"
+          if [ -z "$ACTIONS_ID_TOKEN_REQUEST_URL" ]; then echo "NO_OIDC_URL"; exit 0; fi
+          echo "OIDC_URL_PRESENT=yes"
+          code=$(curl -s -o /tmp/tok.json -w "%{http_code}" -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=npm:registry.npmjs.org")
+          echo "OIDC_HTTP=$code"
+          python3 -c "import json,base64; d=json.load(open('/tmp/tok.json')); t=d.get('value',''); print('TOKEN_LEN',len(t)); p=t.split('.')[1]; p+='='*(-len(p)%4); print(json.dumps(json.loads(base64.urlsafe_b64decode(p))))" 2>/dev/null || true
